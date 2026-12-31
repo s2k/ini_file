@@ -137,10 +137,10 @@ module IniFileGem
     end
 
     def parse_file
-      last_section = ''
-      comment      = ''
+      last_section     = ''
+      @pending_comment = ''
       File.foreach(@file) do |line|
-        comment, last_section = parse_single_line(line, comment, last_section)
+        @pending_comment, last_section = parse_single_line(line, @pending_comment, last_section)
       end
     end
 
@@ -154,13 +154,13 @@ module IniFileGem
         last_section                                    = Regexp.last_match(1)
         @sections.section(Regexp.last_match(1)).comment = comment
         comment                                         = ''
+      when /^\s*(?=[;\#])(.*?)\s*$/
+        # Append to comment
+        comment += (comment.empty? ? '' : "\n") + Regexp.last_match(1)
       when /^\s*(.*?)\s*=\s*(.*?)\s*$/
         # Append new pair to current section
         @sections.section(last_section).add_pair(Regexp.last_match(1), Regexp.last_match(2), comment)
         comment = ''
-      when /^\s*(?=[;\#])(.*?)\s*$/
-        # Append to comment
-        comment += (comment.empty? ? '' : "\n") + Regexp.last_match(1)
       else
         raise InvalidIniFile, "Can't parse file '#{@file}' at line #{$INPUT_LINE_NUMBER}", caller
       end
@@ -176,7 +176,9 @@ module IniFileGem
     end
 
     def to_s
-      @sections.to_s
+      return @sections.to_s if @pending_comment.empty?
+
+      "#{@sections}#{@pending_comment}\n"
     end
 
     def ==(other)

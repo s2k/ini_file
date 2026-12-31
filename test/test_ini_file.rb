@@ -62,6 +62,32 @@ class TestIni < IniFileTest
     assert_equal('# Note that this is a comment', @ini.section('').get_pair('1stKey').comment)
   end
 
+  def test_comments_with_equals_signs
+    Tempfile.create('comments') do |file|
+      file.puts "  # port=80\n[server]\n; active=false\n# timeout=30\nactive=true"
+      file.flush
+      ini = IniFile.new(file.path)
+      server = ini.section('server')
+
+      assert_empty(ini.section(''))
+      assert_equal('# port=80', server.comment)
+      assert_equal(['active'], server.entries.keys)
+      assert_equal("; active=false\n# timeout=30", server.get_pair('active').comment)
+    end
+  end
+
+  def test_save_preserves_trailing_comments
+    Tempfile.create('comments') do |file|
+      file.write("active=true\n# backup=1\n; port=80")
+      file.close
+      ini = IniFile.new(file.path)
+      ini.save(file.path)
+
+      assert_equal("\nactive = true\n# backup=1\n; port=80\n", File.read(file.path))
+      assert_equal(['active'], IniFile.new(file.path).section('').entries.keys)
+    end
+  end
+
   def test_ini_to_string
     ini_to_s = @ini.to_s
     fn       = Tempfile.new('initemp')
